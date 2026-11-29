@@ -234,18 +234,107 @@ function drawActive2dHud(now = 0) {
     ctx.setLineDash([]);
   }
 
-  // 2. CPU CORE
+  // 2. CPU CORE (Complete Q.E.L.T.E.X Q-HUD + DNA Helix)
   else if (mode.includes("cpu")) {
-    const pulse = Math.cos(hud2dTick * (isSpeaking ? 0.35 : 0.06)) * (isSpeaking ? 8 : 3);
-    ctx.fillStyle = isSpeaking ? "#ffffff" : themeHex;
-    ctx.fillRect(cx - 6 - pulse / 2, cy - 6 - pulse / 2, 12 + pulse, 12 + pulse);
+    ctx.save();
+
+    // 1. Outer dashed HUD ring (stops right before Q and starts right after X)
+    const outerRadius = 112;
+    const startAngle = -Math.PI * 0.16; // Starts right after 'X'
+    const endAngle = Math.PI * 1.16;    // Wraps around the bottom and stops right before 'Q'
     ctx.strokeStyle = themeHex;
-    ctx.lineWidth = isSpeaking ? 2.5 : 1.5;
-    ctx.strokeRect(cx - 32, cy - 32, 64, 64);
+    ctx.lineWidth = 3.5;
+    ctx.globalAlpha = 0.55 + Math.sin(hud2dTick * 0.04) * 0.1;
+    ctx.setLineDash([28, 8, 5, 8]);
     ctx.beginPath();
-    ctx.moveTo(cx - 65, cy - 42); ctx.lineTo(cx - 38, cy - 42); ctx.lineTo(cx - 38, cy - 22);
-    ctx.moveTo(cx + 38, cy + 42); ctx.lineTo(cx + 65, cy + 42); ctx.lineTo(cx + 65, cy + 22);
+    ctx.arc(cx, cy, outerRadius, startAngle, endAngle);
     ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 2. Curved 'Q.E.L.T.E.X' text along the top of the ring
+    const label = "Q.E.L.T.E.X";
+    ctx.fillStyle = themeHex;
+    ctx.globalAlpha = 0.95;
+    ctx.font = "bold 19px Consolas, 'Courier New', monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const totalArc = Math.PI * 0.62;
+    const stepAngle = totalArc / (label.length - 1);
+    const firstCharAngle = -Math.PI / 2 - totalArc / 2;
+
+    for (let c = 0; c < label.length; c++) {
+      const a = firstCharAngle + c * stepAngle;
+      ctx.save();
+      ctx.translate(cx + Math.cos(a) * outerRadius, cy + Math.sin(a) * outerRadius);
+      ctx.rotate(a + Math.PI / 2);
+      ctx.fillText(label[c], 0, 0);
+      ctx.restore();
+    }
+
+    // 3. Main Q ring
+    const qRadius = 82;
+    ctx.strokeStyle = themeHex;
+    ctx.lineWidth = 14;
+    ctx.globalAlpha = 0.95;
+    ctx.beginPath();
+    ctx.arc(cx, cy, qRadius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 4. Tactical Q tail at the bottom right
+    ctx.lineWidth = 15;
+    ctx.lineCap = "butt";
+    ctx.beginPath();
+    ctx.moveTo(cx + 40, cy + 40);
+    ctx.lineTo(cx + 94, cy + 94);
+    ctx.stroke();
+
+    // 5. Animated DNA strands inside the Q ring (15 strands)
+    const strands = 15;
+    const width = 114;
+    const startX = cx - width / 2;
+    const stepX = width / (strands - 1);
+    const speed = isSpeaking ? 0.14 : 0.04;
+    const maxAmp = isSpeaking ? 28 : 20;
+
+    for (let i = 0; i < strands; i++) {
+      const x = startX + i * stepX;
+      const norm = (i / (strands - 1)) * 2 - 1;
+      const envelope = Math.cos(norm * (Math.PI / 2));
+      const phase = hud2dTick * speed + i * 0.48;
+
+      const sinVal = Math.sin(phase);
+      const cosVal = Math.cos(phase);
+
+      const y1 = cy + sinVal * maxAmp * envelope;
+      const y2 = cy - sinVal * maxAmp * envelope;
+
+      // Vertical rung
+      ctx.strokeStyle = themeHex;
+      ctx.lineWidth = 1.2;
+      ctx.globalAlpha = 0.28 * envelope;
+      ctx.beginPath();
+      ctx.moveTo(x, y1);
+      ctx.lineTo(x, y2);
+      ctx.stroke();
+
+      // Node 1
+      const r1 = Math.max(1.2, (3.2 + cosVal * 1.4) * (0.45 + 0.55 * envelope));
+      ctx.fillStyle = (isSpeaking && cosVal > 0.6) ? "#ffffff" : themeHex;
+      ctx.globalAlpha = Math.max(0.25, (0.65 + cosVal * 0.35) * envelope);
+      ctx.beginPath();
+      ctx.arc(x, y1, r1, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Node 2
+      const r2 = Math.max(1.2, (3.2 - cosVal * 1.4) * (0.45 + 0.55 * envelope));
+      ctx.fillStyle = (isSpeaking && -cosVal > 0.6) ? "#ffffff" : themeHex;
+      ctx.globalAlpha = Math.max(0.25, (0.65 - cosVal * 0.35) * envelope);
+      ctx.beginPath();
+      ctx.arc(x, y2, r2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
   }
 
   // 3. DNA CORE
