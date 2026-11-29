@@ -635,10 +635,12 @@
 </style>
 </head>
 <body>
-  <header id="header">
-    <div class="hdr-date" id="hdr-date">--- -- --- ----</div>
+  <header id="header" style="display:flex; align-items:center; justify-content:space-between;">
+    <div style="flex:1; display:flex; align-items:center; justify-content:flex-start;">
+      <div class="hdr-date" id="hdr-date">--- -- --- ----</div>
+    </div>
 
-    <div class="hdr-center-group">
+    <div class="hdr-center-group" style="flex-shrink:0;">
       <div class="gauge-pair">
         <div class="gauge" id="g-cpu">
           <svg viewBox="0 0 48 48"><circle class="bg" cx="24" cy="24" r="21"/><circle class="fg" cx="24" cy="24" r="21"/></svg>
@@ -671,7 +673,7 @@
       </div>
     </div>
 
-    <div style="display:flex; align-items:center; gap:14px;">
+    <div style="flex:1; display:flex; align-items:center; justify-content:flex-end; gap:14px;">
       <span id="hdr-edition" style="font-size:11px; letter-spacing:2px; padding:3px 9px; border:1px solid var(--accent); border-radius:3px; color:var(--accent); font-weight:bold; display:none;"></span>
       <div class="hdr-clock" id="hdr-clock">00:00:00</div>
     </div>
