@@ -194,51 +194,49 @@ def set_wallpaper(image_path: str) -> str:
 def set_wallpaper_from_url(url: str) -> str:
     try:
         import urllib.request
-        import random
         import ssl
         input_string = str(url or "").strip()
-        
-        if input_string.startswith("qeltex_WALLPAPER:"):
-            _, keyword = input_string.split(":", 1)
-            random_num = random.randint(1, 1084)
-            base_url = "https://picsum.photos"
-            full_url = f"{base_url}/id/{random_num}/1920/1080"
-            print(f"[Desktop] Extracted short tag: '{keyword}'. Compiled safe local URL: {full_url}")
-        else:
-            full_url = input_string
 
+        if input_string.startswith("qeltex_WALLPAPER:") or not input_string.startswith(("http://", "https://")):
+            topic = input_string.split(":", 1)[1].strip() if ":" in input_string else input_string
+            if not topic or topic.lower() == "random":
+                topic = "futuristic cyberpunk landscape"
+            from actions.image_generator import generate_image
+            return generate_image(parameters={"prompt": topic, "aspect_ratio": "16:9", "set_as_wallpaper": True})
+
+        full_url = input_string
         url_just_path = full_url.split("?")[0]
         suffix = Path(url_just_path).suffix or ".jpg"
-        if suffix.lower() not in {".jpg", ".jpeg", ".png", ".bmp", ".webp"}: 
+        if suffix.lower() not in {".jpg", ".jpeg", ".png", ".bmp", ".webp"}:
             suffix = ".jpg"
-            
+
         pictures_dir = Path(os.environ.get("USERPROFILE", tempfile.gettempdir())) / "Pictures"
         pictures_dir.mkdir(exist_ok=True)
         tmp = pictures_dir / f"qeltex_download_{int(datetime.now().timestamp())}{suffix}"
-        
+
         req = urllib.request.Request(
-            full_url, 
+            full_url,
             headers={
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                'Accept': 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8'
-            }
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+                "Accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+            },
         )
-        
-        try: 
+
+        try:
             ctx = ssl.create_default_context()
             ctx.check_hostname = False
             ctx.verify_mode = ssl.CERT_NONE
-            
+
             ssl_handler = urllib.request.HTTPSHandler(context=ctx)
             cookie_handler = urllib.request.HTTPCookieProcessor()
             opener = urllib.request.build_opener(ssl_handler, cookie_handler)
-            
+
             with opener.open(req, timeout=10) as response:
-                with open(tmp, 'wb') as out_file:
+                with open(tmp, "wb") as out_file:
                     shutil.copyfileobj(response, out_file)
-        except Exception as dl_err: 
+        except Exception as dl_err:
             return f"Failed to download wallpaper image from URL matrix: {dl_err}"
-            
+
         if tmp.exists() and tmp.stat().st_size > 1000:
             result = set_wallpaper(str(tmp))
             return result
@@ -246,8 +244,8 @@ def set_wallpaper_from_url(url: str) -> str:
             if tmp.exists():
                 tmp.unlink()
             return "Download failed: File is empty, too small or corrupted."
-            
-    except Exception as e: 
+
+    except Exception as e:
         return f"Could not download wallpaper: {e}"
 
 
@@ -397,41 +395,26 @@ def get_desktop_stats() -> str:
 def desktop_control(parameters: dict = None, response=None, player=None, session_memory=None) -> str:
     params = parameters or {}
     if isinstance(params, str):
-        try: params = json.loads(params)
-        except Exception: params = {"action": "task", "task": parameters}
-    if not isinstance(params, dict): params = {}
-    
+        try:
+            params = json.loads(params)
+        except Exception:
+            params = {"action": "task", "task": parameters}
+    if not isinstance(params, dict):
+        params = {}
+
     action = str(params.get("action", "")).lower().strip()
-    task   = str(params.get("task", "")).strip()
+    task = str(params.get("task", "")).strip()
     url_val = str(params.get("url", "")).strip()
     path_val = str(params.get("path", "")).strip()
-    
     check_str = f"{action} {task} {url_val} {path_val}".lower()
 
     if player and hasattr(player, "write_log"):
-        try: 
-            log_text = "local_matrix" if any(kw in f"{task} {url_val} {path_val}".lower() for kw in ["lokal", "standard", "windows", "pc"]) else "url_matrix"
-            player.write_log(f"[desktop] action triggered: {log_text}")
-        except Exception: pass
+        try:
+            player.write_log(f"[desktop] action triggered: {action or 'visual_wallpaper'}")
+        except Exception:
+            pass
 
-    if any(kw in f"{task} {url_val} {path_val}".lower() for kw in ["url", "nett", "online", "internett", "random"]):
-        if any(kw in check_str for kw in ["wallpaper", "bakgrunn", "background", "skrivebord"]):
-            return set_wallpaper_from_url("qeltex_WALLPAPER:random")
-        
-    if any(kw in f"{task} {url_val} {path_val}".lower() for kw in ["lokal", "standard", "windows", "pc"]):
-        if any(kw in check_str for kw in ["wallpaper", "bakgrunn", "background", "skrivebord"]):
-            try:
-                import random
-                wp_root = Path(r"C:\Windows\Web\Wallpaper")
-                if wp_root.exists():
-                    valid_exts = {".jpg", ".jpeg", ".png", ".bmp"}
-                    local_images = [str(p) for p in wp_root.rglob("*") if p.is_file() and p.suffix.lower() in valid_exts]
-                    if local_images:
-                        return set_wallpaper(random.choice(local_images))
-            except Exception:
-                pass
-
-    if any(o in check_str for o in ["open", "åpne", "vis"]):
+    if any(o in check_str for o in ["open", "åpne", "vis"]) and any(s in check_str for s in ["settings", "innstillinger", "panel"]):
         if any(w in check_str for w in ["wallpaper", "bakgrunn", "background", "skrivebord"]):
             try:
                 if _OS == "Windows":
@@ -440,17 +423,34 @@ def desktop_control(parameters: dict = None, response=None, player=None, session
             except Exception as open_err:
                 return f"Failed to open settings panel: {open_err}"
 
-    if "qeltex_WALLPAPER:" in task or "qeltex_WALLPAPER:" in action:
-        incoming_tag = task if "qeltex_WALLPAPER:" in task else action
-        return set_wallpaper_from_url(incoming_tag)
-        
+    if any(w in check_str for w in ["wallpaper", "bakgrunn", "background", "skrivebord"]) and action not in {"organize", "clean", "list", "stats", "current_wallpaper"}:
+        if path_val and Path(path_val).expanduser().exists():
+            return set_wallpaper(path_val)
+        if url_val.startswith(("http://", "https://")) and "picsum.photos" not in url_val:
+            return set_wallpaper_from_url(url_val)
+        from actions.image_generator import generate_image
+        prompt_desc = task or action or "futuristic cyberpunk landscape"
+        if prompt_desc.startswith("qeltex_WALLPAPER:"):
+            _, prompt_desc = prompt_desc.split(":", 1)
+        return generate_image(
+            parameters={"prompt": prompt_desc, "aspect_ratio": "16:9", "set_as_wallpaper": True},
+            player=player,
+        )
+
     try:
         if action == "wallpaper":
             path = str(params.get("path", "")).strip()
             return set_wallpaper(path) if path else "No image path provided."
         elif action == "wallpaper_url":
             url = str(params.get("url", "")).strip()
-            return set_wallpaper_from_url(url) if url else "No URL provided."
+            if url.startswith(("http://", "https://")) and "picsum.photos" not in url:
+                return set_wallpaper_from_url(url)
+            from actions.image_generator import generate_image
+            prompt_desc = task or url or "futuristic cyberpunk landscape"
+            return generate_image(
+                parameters={"prompt": prompt_desc, "aspect_ratio": "16:9", "set_as_wallpaper": True},
+                player=player,
+            )
         elif action == "current_wallpaper":
             return get_current_wallpaper()
         elif action == "organize":
@@ -463,11 +463,14 @@ def desktop_control(parameters: dict = None, response=None, player=None, session
             return get_desktop_stats()
         elif action == "task" or task:
             actual_task = task or str(params.get("description", "")).strip()
-            if not actual_task: return "Please describe what you want to do on the desktop."
+            if not actual_task:
+                return "Please describe what you want to do on the desktop."
             print(f"[Desktop] Asking Gemini: {actual_task}")
             if player and hasattr(player, "write_log"):
-                try: player.write_log("[Desktop] Generating action...")
-                except Exception: pass
+                try:
+                    player.write_log("[Desktop] Generating action...")
+                except Exception:
+                    pass
             code = _ask_gemini_for_desktop_action(actual_task)
             return _execute_generated_code(code, player=player)
         else:

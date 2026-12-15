@@ -106,6 +106,7 @@ try:
     from actions.morning_digest import generate_morning_digest
     from actions.radio import execute_radio_action
     from actions.capabilities import show_capabilities
+    from actions.image_generator import generate_image
 except ImportError as e:
     print(f"\n❌ [qeltex] Critical error: Could not initialize action catalog: {e}")
     sys.exit(1)
@@ -207,6 +208,28 @@ TOOL_DECLARATIONS = [
                 }
             },
             "required": ["action"]
+        }
+    },
+    {
+        "name": "generate_image",
+        "description": "ALWAYS call this tool immediately whenever the operator asks to generate, create, draw, paint, make, or synthesize any image, picture, illustration, or wallpaper. Never say you cannot generate images — always execute this tool.",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "prompt": {
+                    "type": "STRING",
+                    "description": "Detailed English visual description of the image to generate."
+                },
+                "aspect_ratio": {
+                    "type": "STRING",
+                    "description": "Aspect ratio of the image: '16:9', '1:1', '9:16', '4:3', or '3:4'. Defaults to '16:9'."
+                },
+                "set_as_wallpaper": {
+                    "type": "BOOLEAN",
+                    "description": "Set to true if the operator asks to apply the generated image as desktop wallpaper."
+                }
+            },
+            "required": ["prompt"]
         }
     },
     {
@@ -913,6 +936,11 @@ class qeltexLive:
                 self.ui._win.qeltex_terminal_stream.write_output(f"[NETWORK SHIELD]\n{result}")
             if not self.ui.muted: self.ui.set_state("LISTENING")
             return types.FunctionResponse(id=fc.id, name=name, response={"status": "complete"})
+
+        elif name == "generate_image":
+            result = await loop.run_in_executor(None, lambda: generate_image(parameters=args, player=self.ui))
+            if not self.ui.muted: self.ui.set_state("LISTENING")
+            return types.FunctionResponse(id=fc.id, name=name, response={"result": result})
 
         elif name == "news_ticker":
             try:
